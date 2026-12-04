@@ -524,10 +524,11 @@ class RsIdentity {
     var retval = response['retval'];
     var success = (retval is bool && retval) || (retval is int && retval == 1);
 
-    if (!success) {
-      // TODO(nicoechaniz): for some reason RS is not getting this right all the time and response["details"] responds with
-      // a json with the structure byt no data, so we repeat with a delay. Check upstream if this is intended.
-      await Future.delayed(const Duration(seconds: 2));
+    // The core answers false until the identity is in its cache, and starts
+    // loading it on that call; just after login many identities are loading
+    // at once. Ask again every 200 ms, for 2 s at most.
+    for (var tries = 0; !success && tries < 10; tries++) {
+      await Future.delayed(const Duration(milliseconds: 200));
       response = await rsApiCall(mPath, authToken: authToken, params: mParams);
       retval = response['retval'];
       success = (retval is bool && retval) || (retval is int && retval == 1);
@@ -2612,12 +2613,62 @@ Future<List<Identity>> getOwnIdentities(AuthToken authToken) async {
     }
   });
 
+  // One getIdentitiesInfo call gives the name, avatar and PGP id of every own
+  // identity, without waiting for the core's identity cache; getIdDetails is
+  // only asked for an identity it did not return.
+  final infoById = <String, dynamic>{};
+  if (ownIdsList.isNotEmpty) {
+    try {
+      final infos = await RsIdentity.getIdentitiesInfo(
+        ownIdsList.map((id) => id.mId).toList(),
+        authToken,
+      );
+      for (final info in infos) {
+        final id = info['mMeta']?['mGroupId'];
+        if (id != null) infoById[id] = info;
+      }
+    } catch (e) {
+      print('getOwnIdentities: getIdentitiesInfo failed: $e');
+    }
+  }
+
   for (var x = 0; x < ownIdsList.length; x++) {
+    final info = infoById[ownIdsList[x].mId];
+    if (info != null) {
+      ownIdsList[x] = identityFromInfo(info, isContact: false);
+      continue;
+    }
     final resp = await getIdDetails(ownIdsList[x].mId, authToken);
     if (resp.item1) ownIdsList[x] = resp.item2;
   }
 
   return ownIdsList;
+}
+
+/// Builds an [Identity] from one entry of [RsIdentity.getIdentitiesInfo].
+Identity identityFromInfo(dynamic info, {required bool isContact}) {
+  final meta = info['mMeta'];
+  final pgpId = info['mPgpId'];
+  final avatar = info['mImage']?['mData']?['base64'];
+  final presence =
+      info['mPresence'] ?? info['presence'] ?? info['mPresenceData'];
+  return Identity(
+    mId: meta['mGroupId'],
+    name: meta['mGroupName'],
+    avatar: avatar != null && avatar.toString().isNotEmpty
+        ? avatar.toString()
+        : null,
+    signed: pgpId != null && pgpId != '0000000000000000',
+    pgpId: pgpId,
+    isContact: isContact,
+    originator: meta['mOriginator'],
+    status: presence != null
+        ? presence['mStatus'] ??
+            presence['status'] ??
+            presence['mPresenceStatus'] ??
+            0
+        : 0,
+  );
 }
 
 Future<({bool item1, Identity item2})> getIdDetails(
@@ -2742,39 +2793,15 @@ Future<(List<Identity>, List<Identity>, List<Identity>)> getAllIdentities(
   );
 }
 
-// Change return type to Dart record (Identity, bool)
+/// Builds a contact's identity from its [RsIdentity.getIdentitiesInfo] entry,
+/// which holds its name, avatar, PGP id and presence. getIdDetails is not
+/// asked: it answers only once the identity is in the core's cache, which
+/// just after login takes up to seconds per contact.
 Future<(Identity, bool)> getKnownIdentity(
   dynamic idsInfo,
   AuthToken authToken,
 ) async {
-  Identity identity;
-  var success = true;
-  do {
-    // Use the record type returned by getIdDetails
-    final tuple = await getIdDetails(idsInfo['mMeta']['mGroupId'], authToken);
-    success = tuple.item1; // Access named field .item1
-    identity = tuple.item2; // Access named field .item2
-  } while (!success);
-
-  // This is because sometimes,
-  // the returning Id of [getIdDetails], that is a
-  // result of call 'torsIdentity/getIdDetails', return identity details, from the cache
-  // So sometimes the avatar are not updated, instead of in rsIdentity/getIdentitiesInfo, where they are
-  if (identity.avatar == '' && idsInfo['mImage']['mData']['base64'] != '') {
-    identity = identity.copyWith(avatar: idsInfo['mImage']['mData']['base64']);
-  }
-
-  if (idsInfo['mPresence'] != null || idsInfo['presence'] != null || idsInfo['mPresenceData'] != null) {
-    final p = idsInfo['mPresence'] ?? idsInfo['presence'] ?? idsInfo['mPresenceData'];
-    identity = identity.copyWith(status: p['mStatus'] ?? p['status'] ?? p['mPresenceStatus'] ?? 0);
-  }
-
-  identity = identity.copyWith(
-    isContact: true,
-    originator: idsInfo['mMeta'] != null ? idsInfo['mMeta']['mOriginator'] : null,
-  );
-
-  // Return a Dart record instead of Tuple2
+  final identity = identityFromInfo(idsInfo, isContact: true);
   return (identity, identity.signed);
 }
 
