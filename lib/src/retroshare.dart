@@ -512,6 +512,10 @@ class RsIdentity {
     }
   }
 
+  /// The core's answer for the identity [identityId]: `retval` true with its
+  /// `details`, or `retval` false when the core does not know the identity
+  /// or has not loaded it within 2 s. A failed call throws; an unknown
+  /// identity does not, so that callers can ask the friends for it.
   static Future<Map> getIdDetails(
     String identityId,
     AuthToken authToken,
@@ -532,9 +536,6 @@ class RsIdentity {
       response = await rsApiCall(mPath, authToken: authToken, params: mParams);
       retval = response['retval'];
       success = (retval is bool && retval) || (retval is int && retval == 1);
-    }
-    if (!success) {
-      throw Exception('Could not retrieve details for id $identityId');
     }
     return response;
   }
@@ -2671,6 +2672,9 @@ Identity identityFromInfo(dynamic info, {required bool isContact}) {
   );
 }
 
+/// The identity [id] as the core knows it. item1 is false when the core does
+/// not know it (it may still come from the friends): item2 is then an empty
+/// identity. A failed call throws.
 Future<({bool item1, Identity item2})> getIdDetails(
   String id,
   AuthToken authToken,
