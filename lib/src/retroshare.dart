@@ -127,7 +127,16 @@ class RsEvents {
 
     try {
       client = http.Client();
-      final request = http.Request('GET', Uri.parse(reqUrl));
+      // The core reads the parameters of a GET from the query parameter
+      // jsonData, never from the body (INITIALIZE_API_CALL_JSON_CONTEXT): sent
+      // in the body, eventType was lost, and every stream received every
+      // event of the core.
+      final request = http.Request(
+        'GET',
+        Uri.parse(reqUrl).replace(
+          queryParameters: {'jsonData': jsonEncode(body)},
+        ),
+      );
       request.headers.addAll({
         HttpHeaders.authorizationHeader:
             'Basic ${base64.encode(utf8.encode(authToken.toString()))}',
@@ -135,7 +144,6 @@ class RsEvents {
         HttpHeaders.acceptHeader: 'text/event-stream', // Important for SSE
         HttpHeaders.cacheControlHeader: 'no-cache', // Important for SSE
       });
-      request.body = jsonEncode(body);
 
       final response = await client.send(request);
 
