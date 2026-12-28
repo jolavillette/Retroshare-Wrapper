@@ -190,3 +190,11 @@ This will execute the tests defined in the `test/` directory.
 ## Contributing
 
 Contributions are welcome! Please feel free to submit pull requests or open issues.
+
+## License
+
+RetroShare API Wrapper is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+It is distributed WITHOUT ANY WARRANTY. See the [LICENSE](LICENSE) file for the full text.
+
+SPDX-License-Identifier: `AGPL-3.0-or-later`
