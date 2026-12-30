@@ -5,16 +5,16 @@ JSON API of the node. The mobile application,
 [retroshare-mobile](https://github.com/jolavillette/retroshare-mobile), is built on it.
 
 This repository is a fork of [RetroShare/Retroshare-Wrapper](https://github.com/RetroShare/Retroshare-Wrapper).
-Its branch `combo` is the one the mobile application of
+Its branch `bleeding-edge` is the one the mobile application of
 [RetroShare Bleeding Edge](https://github.com/jolavillette/RetroShare) uses.
 
 ## Branches
 
 | Branch | Content |
 |---|---|
-| `combo` | `master` with our branches merged, rebuilt at each update |
+| `bleeding-edge` | the official code with our branches merged |
 | `fix/...`, `feature/...` | one branch per change |
-| `master` | the commit `combo` starts from |
+| `master` | the official code |
 
 ## What it covers
 
@@ -40,7 +40,7 @@ dependencies:
   retroshare_api_wrapper:
     git:
       url: https://github.com/jolavillette/Retroshare-Wrapper.git
-      ref: combo
+      ref: bleeding-edge
 ```
 
 The node must have its JSON API enabled (**Preferences > JSON API** on the
@@ -65,7 +65,7 @@ tell the user.
 
 ## Work on it
 
-    git clone -b combo https://github.com/jolavillette/Retroshare-Wrapper.git
+    git clone -b bleeding-edge https://github.com/jolavillette/Retroshare-Wrapper.git
     cd Retroshare-Wrapper
     flutter pub get
     flutter test
