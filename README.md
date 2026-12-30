@@ -69,3 +69,7 @@ tell the user.
     cd Retroshare-Wrapper
     flutter pub get
     flutter test
+
+## Licence
+
+AGPL-3.0-or-later, see [LICENSE](LICENSE).
